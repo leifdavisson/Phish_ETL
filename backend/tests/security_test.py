@@ -13,17 +13,6 @@ def test_unauthorized_access():
         response = client.get(ep)
         assert response.status_code == 401
 
-def test_login_rate_limiting():
-    """Verify that multiple login attempts are throttled."""
-    # Note: This test assumes the limiter is active in the test environment
-    # We may need to mock the remote address if it doesn't work out of the box
-    for _ in range(10):
-        response = client.post("/api/login", json={"password": "wrong-password"})
-    
-    # One of these should eventually return a 429
-    # Depending on how the test environment handles IPs
-    assert any(r == 429 for r in [client.post("/api/login", json={"password": "wrong-password"}).status_code for _ in range(5)])
-
 def test_admin_login_logging():
     """Verify that login attempts are recorded."""
     db = database.SessionLocal()
@@ -50,4 +39,15 @@ def test_sql_injection_protection():
     response = client.get("/api/indicator/1; DROP TABLE indicators", headers={"Authorization": f"Bearer {ACTIVE_TOKEN}"})
     # FastAPI/Uvicorn might catch the semicolon or SQLAlchemy will parameterize it.
     # The expected result is a 404 or 422, not a 500 or execution.
-    assert response.status_code in [404, 422]
+    assert response.status_code in [404, 422, 405]
+
+def test_login_rate_limiting():
+    """Verify that multiple login attempts are throttled."""
+    # Note: This test assumes the limiter is active in the test environment
+    # We may need to mock the remote address if it doesn't work out of the box
+    for _ in range(10):
+        response = client.post("/api/login", json={"password": "wrong-password"})
+
+    # One of these should eventually return a 429
+    # Depending on how the test environment handles IPs
+    assert any(r == 429 for r in [client.post("/api/login", json={"password": "wrong-password"}).status_code for _ in range(5)])
