@@ -1,0 +1,4 @@
+## 2026-06-07 - [Timing Attack in Auth Endpoints]
+**Vulnerability:** The application was vulnerable to timing attacks in `backend/main.py`. It compared user-provided tokens and passwords using standard string equality `==` (`auth != f"Bearer {ACTIVE_TOKEN}"` and `data.get("password") == ADMIN_PASSWORD`).
+**Learning:** Standard string comparison operators return `False` as soon as a character mismatch is found. This makes the comparison time proportional to the length of the matching prefix, allowing an attacker to guess the secret character by character by measuring response times.
+**Prevention:** Always use `secrets.compare_digest` for security-sensitive string comparisons, such as passwords and authentication tokens. This function guarantees constant-time comparisons, preventing timing attacks.
