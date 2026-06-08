@@ -42,7 +42,10 @@ def login(data: dict, request: Request, db: Session = Depends(database.get_db)):
         success = True
     
     # Audit Logging
-    log = models.AdminLoginLog(ip_address=request.client.host, success=success)
+    # request.client.host returns None in some TestClient scenarios,
+    # and when behind a proxy we should use get_remote_address
+    ip = get_remote_address(request)
+    log = models.AdminLoginLog(ip_address=ip, success=success)
     db.add(log)
     db.commit()
 
@@ -193,7 +196,8 @@ def export_edl(feed_type: str, request: Request, db: Session = Depends(database.
         raise HTTPException(status_code=400, detail="Feed type must be 'ip' or 'url'")
 
     # Firewall Auditing
-    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=request.client.host)
+    ip = get_remote_address(request)
+    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=ip)
     db.add(log)
     db.commit()
 
