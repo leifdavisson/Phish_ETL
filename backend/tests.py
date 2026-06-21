@@ -87,20 +87,23 @@ def test_verdict_workflow():
     db.commit()
     db.refresh(ind)
     
+    from main import ACTIVE_TOKEN
+    headers = {"Authorization": f"Bearer {ACTIVE_TOKEN}"}
+
     # Verify in queue
-    resp = client.get("/api/queue")
+    resp = client.get("/api/queue", headers=headers)
     assert resp.status_code == 200
     assert len(resp.json()["queue"]) == 1
     
     # Approve it
-    resp = client.post(f"/api/verdict/{ind.id}?status=APPROVED")
+    resp = client.post(f"/api/verdict/{ind.id}?status=APPROVED", headers=headers)
     assert resp.status_code == 200
     
     # Verify not in queue anymore
-    resp = client.get("/api/queue")
+    resp = client.get("/api/queue", headers=headers)
     assert len(resp.json()["queue"]) == 0
     
     # Verify in EDL
-    resp = client.get("/api/feeds/edl")
+    resp = client.get("/api/feeds/edl/url")
     assert resp.status_code == 200
     assert "http://phish.com" in resp.text
