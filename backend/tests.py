@@ -88,19 +88,28 @@ def test_verdict_workflow():
     db.refresh(ind)
     
     # Verify in queue
-    resp = client.get("/api/queue")
+    from main import ACTIVE_TOKEN
+    resp = client.get("/api/queue", headers={"Authorization": f"Bearer {ACTIVE_TOKEN}"})
     assert resp.status_code == 200
     assert len(resp.json()["queue"]) == 1
     
     # Approve it
-    resp = client.post(f"/api/verdict/{ind.id}?status=APPROVED")
+    resp = client.post(f"/api/verdict/{ind.id}?status=APPROVED", headers={"Authorization": f"Bearer {ACTIVE_TOKEN}"})
     assert resp.status_code == 200
     
     # Verify not in queue anymore
-    resp = client.get("/api/queue")
+    resp = client.get("/api/queue", headers={"Authorization": f"Bearer {ACTIVE_TOKEN}"})
     assert len(resp.json()["queue"]) == 0
     
-    # Verify in EDL
-    resp = client.get("/api/feeds/edl")
+    # Verify in EDL (Memory says it needs a feed type path parameter)
+    # Plus override IP for EDL since get_remote_address can still be None if not mocked here
+    from slowapi.util import get_remote_address
+    def mock_get_remote_address(request):
+        return "127.0.0.1"
+    import main
+    main.get_remote_address = mock_get_remote_address
+    app.state.limiter._key_func = mock_get_remote_address
+
+    resp = client.get("/api/feeds/edl/url")
     assert resp.status_code == 200
     assert "http://phish.com" in resp.text
