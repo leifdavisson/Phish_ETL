@@ -16,7 +16,7 @@ from slowapi.errors import RateLimitExceeded
 # Initialize Rate Limiter
 limiter = Limiter(key_func=get_remote_address)
 
-# Initialize the db tables 
+# Initialize the db tables
 models.Base.metadata.create_all(bind=database.engine)
 
 app = FastAPI(title="Phish_ETL API")
@@ -30,7 +30,9 @@ ACTIVE_TOKEN = secrets.token_urlsafe(32)
 def verify_admin(request: Request):
     """Dependency to lock down administrative API routes."""
     auth = request.headers.get("Authorization")
-    if not auth or auth != f"Bearer {ACTIVE_TOKEN}":
+    # SECURITY: Prevent timing attacks
+    expected_auth = f"Bearer {ACTIVE_TOKEN}"
+    if not isinstance(auth, str) or not secrets.compare_digest(auth, expected_auth):
         raise HTTPException(status_code=401, detail="Unauthorized")
     return True
 
@@ -38,11 +40,14 @@ def verify_admin(request: Request):
 @limiter.limit("5/minute")
 def login(data: dict, request: Request, db: Session = Depends(database.get_db)):
     success = False
-    if data.get("password") == ADMIN_PASSWORD:
+    password = data.get("password")
+    # SECURITY: Prevent timing attacks and 500 errors on type mismatch
+    if isinstance(password, str) and secrets.compare_digest(password, ADMIN_PASSWORD):
         success = True
     
     # Audit Logging
-    log = models.AdminLoginLog(ip_address=request.client.host, success=success)
+    # SECURITY: Prevent IP spoofing and logging crashes
+    log = models.AdminLoginLog(ip_address=get_remote_address(request), success=success)
     db.add(log)
     db.commit()
 
@@ -193,7 +198,8 @@ def export_edl(feed_type: str, request: Request, db: Session = Depends(database.
         raise HTTPException(status_code=400, detail="Feed type must be 'ip' or 'url'")
 
     # Firewall Auditing
-    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=request.client.host)
+    # SECURITY: Prevent IP spoofing and logging crashes
+    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=get_remote_address(request))
     db.add(log)
     db.commit()
 
