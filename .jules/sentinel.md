@@ -1,0 +1,4 @@
+## 2026-07-05 - Fixed Timing Attack Vulnerabilities and IP Spoofing
+**Vulnerability:** String comparison of authorization token and admin password using `==` was vulnerable to timing attacks. IP address extraction used `request.client.host`, which could be easily spoofed if deployed behind a proxy.
+**Learning:** Using `==` allows attackers to guess valid secrets by measuring the response time, which varies depending on how many characters match. `request.client.host` evaluates to `None` in `TestClient` causing `AttributeError` crashes and is easily manipulated by headers without proxy-aware extraction.
+**Prevention:** Always use `secrets.compare_digest` with strict type validation (e.g. `isinstance(secret, str)`) for secret comparisons. Use `slowapi.util.get_remote_address` to reliably resolve client IPs securely.
