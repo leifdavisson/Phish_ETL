@@ -30,7 +30,9 @@ ACTIVE_TOKEN = secrets.token_urlsafe(32)
 def verify_admin(request: Request):
     """Dependency to lock down administrative API routes."""
     auth = request.headers.get("Authorization")
-    if not auth or auth != f"Bearer {ACTIVE_TOKEN}":
+    # SECURITY: Using secrets.compare_digest for token comparison to prevent timing attacks
+    expected = f"Bearer {ACTIVE_TOKEN}"
+    if not auth or not isinstance(auth, str) or not secrets.compare_digest(auth, expected):
         raise HTTPException(status_code=401, detail="Unauthorized")
     return True
 
@@ -38,11 +40,17 @@ def verify_admin(request: Request):
 @limiter.limit("5/minute")
 def login(data: dict, request: Request, db: Session = Depends(database.get_db)):
     success = False
-    if data.get("password") == ADMIN_PASSWORD:
+    password = data.get("password")
+
+    # SECURITY: Using secrets.compare_digest to prevent timing attacks on password verification
+    # Also ensuring password is a string to prevent TypeError on invalid payload
+    if password and isinstance(password, str) and secrets.compare_digest(password, ADMIN_PASSWORD):
         success = True
     
     # Audit Logging
-    log = models.AdminLoginLog(ip_address=request.client.host, success=success)
+    # SECURITY: Use get_remote_address instead of request.client.host to prevent IP spoofing via proxies
+    client_ip = get_remote_address(request)
+    log = models.AdminLoginLog(ip_address=client_ip, success=success)
     db.add(log)
     db.commit()
 
@@ -193,7 +201,9 @@ def export_edl(feed_type: str, request: Request, db: Session = Depends(database.
         raise HTTPException(status_code=400, detail="Feed type must be 'ip' or 'url'")
 
     # Firewall Auditing
-    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=request.client.host)
+    # SECURITY: Use get_remote_address to prevent IP spoofing and avoid AttributeError when testing
+    client_ip = get_remote_address(request)
+    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=client_ip)
     db.add(log)
     db.commit()
 
