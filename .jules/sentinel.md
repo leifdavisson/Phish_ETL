@@ -1,0 +1,4 @@
+## 2026-07-08 - Authentication Timing Attacks & IP Address Spoofing
+**Vulnerability:** The `ACTIVE_TOKEN` string comparison used standard string equality, allowing for timing attacks during admin verification. Furthermore, IP addresses for audit logs were tracked using `request.client.host`, which evaluate to `None` with `TestClient`, and fail to correctly resolve real IP addresses when run behind a proxy like Caddy.
+**Learning:** Python's standard `==` allows timing attacks. `slowapi`'s `get_remote_address` should always be used to fetch the real client IP accurately to prevent null dereferences in tests and IP spoofing via Proxies. Wait to run rate limit tests until after tests observing un-throttled outcomes.
+**Prevention:** Always use `secrets.compare_digest` combined with `isinstance(..., str)` checks when authenticating securely. Always fetch IP addresses consistently utilizing `slowapi.util.get_remote_address` rather than relying on `request.client.host`.
