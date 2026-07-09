@@ -38,11 +38,15 @@ def verify_admin(request: Request):
 @limiter.limit("5/minute")
 def login(data: dict, request: Request, db: Session = Depends(database.get_db)):
     success = False
-    if data.get("password") == ADMIN_PASSWORD:
+
+    # SECURITY: Using secure type checking and constant time comparison to prevent TypeError crashing and timing attacks
+    password = data.get("password")
+    if isinstance(password, str) and isinstance(ADMIN_PASSWORD, str) and secrets.compare_digest(password, ADMIN_PASSWORD):
         success = True
     
+    # SECURITY: Using get_remote_address instead of request.client.host to prevent IP spoofing via X-Forwarded-For when behind proxies and fix AttributeError
     # Audit Logging
-    log = models.AdminLoginLog(ip_address=request.client.host, success=success)
+    log = models.AdminLoginLog(ip_address=get_remote_address(request), success=success)
     db.add(log)
     db.commit()
 
@@ -192,8 +196,9 @@ def export_edl(feed_type: str, request: Request, db: Session = Depends(database.
     if feed_type_upper not in ["IP", "URL"]:
         raise HTTPException(status_code=400, detail="Feed type must be 'ip' or 'url'")
 
+    # SECURITY: Using get_remote_address instead of request.client.host to prevent IP spoofing and fix AttributeError
     # Firewall Auditing
-    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=request.client.host)
+    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=get_remote_address(request))
     db.add(log)
     db.commit()
 
