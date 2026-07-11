@@ -1,0 +1,4 @@
+## 2026-07-11 - IP Spoofing and Timing Attack Vulnerabilities
+**Vulnerability:** The application used `request.client.host` which is susceptible to IP spoofing when behind a proxy and crashes FastAPI's `TestClient`. It also used `==` for password string comparison, which is susceptible to timing attacks, and lacked strict type checking, potentially leading to 500 errors.
+**Learning:** `request.client.host` should not be trusted directly. Using `slowapi.util.get_remote_address(request)` properly extracts the true IP while maintaining compatibility with the testing framework. Passwords should never be compared with `==`.
+**Prevention:** Always use `get_remote_address` for IP extraction and `secrets.compare_digest` with strict type checking (`isinstance()`) for security-sensitive string comparisons like passwords.
