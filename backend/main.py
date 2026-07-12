@@ -38,11 +38,13 @@ def verify_admin(request: Request):
 @limiter.limit("5/minute")
 def login(data: dict, request: Request, db: Session = Depends(database.get_db)):
     success = False
-    if data.get("password") == ADMIN_PASSWORD:
+    password = data.get("password")
+    # SECURITY: Prevent timing attacks using compare_digest and strictly validate type
+    if isinstance(password, str) and secrets.compare_digest(password, ADMIN_PASSWORD):
         success = True
     
     # Audit Logging
-    log = models.AdminLoginLog(ip_address=request.client.host, success=success)
+    log = models.AdminLoginLog(ip_address=get_remote_address(request), success=success)
     db.add(log)
     db.commit()
 
@@ -193,7 +195,7 @@ def export_edl(feed_type: str, request: Request, db: Session = Depends(database.
         raise HTTPException(status_code=400, detail="Feed type must be 'ip' or 'url'")
 
     # Firewall Auditing
-    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=request.client.host)
+    log = models.FeedAccessLog(endpoint=feed_type_upper, ip_address=get_remote_address(request))
     db.add(log)
     db.commit()
 
