@@ -38,8 +38,11 @@ def verify_admin(request: Request):
 @limiter.limit("5/minute")
 def login(data: dict, request: Request, db: Session = Depends(database.get_db)):
     success = False
-    if data.get("password") == ADMIN_PASSWORD:
-        success = True
+    password = data.get("password")
+    # SECURITY: Using secrets.compare_digest and verifying type to prevent timing attacks and TypeErrors during comparison
+    if isinstance(password, str):
+        if secrets.compare_digest(password.encode('utf-8'), ADMIN_PASSWORD.encode('utf-8')):
+            success = True
     
     # Audit Logging
     log = models.AdminLoginLog(ip_address=get_remote_address(request), success=success)
