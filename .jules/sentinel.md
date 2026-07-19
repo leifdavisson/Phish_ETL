@@ -1,4 +1,4 @@
-## 2024-07-15 - IP Address Spoofing and Crash Prevention
-**Vulnerability:** The API used `request.client.host` to log client IP addresses, which evaluates to `None` in `TestClient` causing an `AttributeError` crash, and can be easily spoofed or misreported when placed behind a reverse proxy.
-**Learning:** `TestClient` objects lack the normal network metadata of a real client, and reverse proxies rewrite the client IP. Using `slowapi.util.get_remote_address` solves both issues by securely extracting the actual originating IP and handling `TestClient` environments appropriately. Mocking this function in tests is crucial when rate limiting relies on it.
-**Prevention:** Always use `get_remote_address(request)` or equivalent proxy-aware IP extractors instead of directly accessing raw connection details. Ensure test suites properly mock the extracted IP based on the imported scope within the file using it (e.g., `@patch('main.get_remote_address')` not `@patch('slowapi.util.get_remote_address')`).
+## 2024-06-12 - [Constant Time Comparison for Auth]
+**Vulnerability:** Timing attacks on password and token verification in `/api/login` and `verify_admin` endpoints.
+**Learning:** Using simple equality operators (`==`) for sensitive string comparisons like passwords and tokens allows attackers to perform timing attacks by measuring the time it takes for the comparison to fail.
+**Prevention:** Always use `secrets.compare_digest` for security-sensitive string comparisons. Additionally, explicitly encode strings to bytes and perform type checking to prevent `TypeError`s or timing vulnerabilities involving non-ASCII characters or unexpected types.
