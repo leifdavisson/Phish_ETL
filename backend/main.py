@@ -30,7 +30,8 @@ ACTIVE_TOKEN = secrets.token_urlsafe(32)
 def verify_admin(request: Request):
     """Dependency to lock down administrative API routes."""
     auth = request.headers.get("Authorization")
-    if not auth or auth != f"Bearer {ACTIVE_TOKEN}":
+    # SECURITY: Prevent timing attacks when comparing authentication tokens
+    if not auth or not isinstance(auth, str) or not secrets.compare_digest(auth.encode('utf-8'), f"Bearer {ACTIVE_TOKEN}".encode('utf-8')):
         raise HTTPException(status_code=401, detail="Unauthorized")
     return True
 
@@ -38,7 +39,9 @@ def verify_admin(request: Request):
 @limiter.limit("5/minute")
 def login(data: dict, request: Request, db: Session = Depends(database.get_db)):
     success = False
-    if data.get("password") == ADMIN_PASSWORD:
+    password = data.get("password")
+    # SECURITY: Prevent timing attacks when comparing passwords
+    if password is not None and isinstance(password, str) and secrets.compare_digest(password.encode('utf-8'), ADMIN_PASSWORD.encode('utf-8')):
         success = True
     
     # Audit Logging
